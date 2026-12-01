@@ -12,7 +12,12 @@
 
 ## 현재 상태
 
-Clerk 로그인(1단계)을 구현했고 그 밖의 앱 기능은 아직 없습니다. Next.js, React, Tailwind, ESLint, Clerk(`@clerk/nextjs`, `@clerk/localizations`) 외의 라이브러리는 설치하지 않았으므로 필요한 단계에서 추가합니다.
+Clerk 로그인(1단계)을 구현했고, Neon 연결 설정과 DB 스키마(테이블 6개)를 만들어 Neon에 적용했습니다. 그 밖의 앱 기능은 아직 없습니다. 노션 연결 검증(2단계) 전에 스키마를 만들었으므로 `notion_connections`, `oauth_clients`는 검증 결과에 따라 바뀔 수 있습니다. Next.js, React, Tailwind, ESLint, Clerk(`@clerk/nextjs`, `@clerk/localizations`), Drizzle(`drizzle-orm`, `drizzle-kit`, `@neondatabase/serverless`, `@next/env`) 외의 라이브러리는 설치하지 않았으므로 필요한 단계에서 추가합니다.
+
+- DB는 `db/index.ts`의 `db`를 씁니다. 서버 전용이며 `DATABASE_URL`(직접 연결 주소)을 읽습니다. `neon-http` 드라이버라 `db.transaction()`은 쓸 수 없고 `db.batch()`만 됩니다.
+- 테이블은 `db/schema.ts`에 정의합니다. Drizzle Kit 설정은 `drizzle.config.ts`이고 마이그레이션은 `drizzle/`에 생성됩니다. 스키마를 바꾸면 `db:generate`로 SQL을 만들어 검토한 뒤 `db:migrate`로 적용합니다.
+- `user_articles_category_fk`는 마이그레이션 SQL을 `ON DELETE set null ("category_id")`로 직접 고쳤습니다(Drizzle이 표현하지 못함). 이 FK를 다시 생성하는 마이그레이션도 똑같이 고쳐야 합니다. 안 고치면 카테고리 삭제가 실패합니다. 같은 이유로 `drizzle-kit push`는 쓰지 않습니다.
+- `user_articles`는 `classified_at`이 NULL이면 분류 전, 값이 있고 `category_id`가 NULL이면 '미분류'입니다.
 
 - `proxy.ts`는 `clerkMiddleware()`로 세션만 연결하고 경로를 막지 않습니다(`createRouteMatcher`는 지원 중단 예정). 따라서 새 페이지, Route Handler, Server Action은 **각각** `auth()`로 로그인을 확인해야 합니다. API는 로그아웃 상태면 401로 응답합니다(`auth.protect()`는 세션 요청에 404를 반환합니다).
 - `/`는 로그아웃 상태면 `app/login-gate.tsx`가 로그인 모달을 엽니다.
@@ -29,6 +34,8 @@ npm run lint                # ESLint 전체 검사
 npx eslint app/page.tsx     # 파일 하나만 검사
 npx next typegen            # LayoutProps 같은 라우트 타입 생성
 npx tsc --noEmit            # 타입 검사만 (새로 받은 상태라면 typegen 먼저 실행)
+npm run db:generate         # 스키마 변경으로 마이그레이션 SQL 생성 (이름 지정: -- --name 이름)
+npm run db:migrate          # .env.local의 DATABASE_URL이 가리키는 DB에 마이그레이션 적용
 ```
 
 테스트 도구는 아직 없어서 전체 테스트와 개별 테스트 명령이 없습니다. 도구를 추가하면 두 명령을 여기에 적습니다. 단위 테스트는 피드 파싱, 허용 도메인 검사, 본문 추출 실패 시 대체, 토큰 암호화·복호화, 분류 ID 검증을 포함해야 합니다.
@@ -82,11 +89,11 @@ npx tsc --noEmit            # 타입 검사만 (새로 받은 상태라면 typeg
 
 | 테이블 | 범위 | 주요 컬럼 |
 |---|---|---|
-| `articles` | 공용: 기사와 요약 | url(고유), source, original_title, title_ko, summary_ko, rss_content, content_source, published_at, status, processing_started_at |
-| `user_articles` | 사용자별 뉴스 목록 | user_id + article_id(고유), category_id, classified_at, notion_page_url, notion_save_started_at |
+| `articles` | 공용: 기사와 요약 | url(고유), source, original_title, author, title_ko, summary_ko, rss_content, content_source, published_at, status, processing_started_at |
+| `user_articles` | 사용자별 뉴스 목록 | user_id + article_id(고유), category_id, classified_at, classification_started_at, notion_page_url, notion_save_started_at |
 | `categories` | 사용자별 | user_id, name, description |
 | `user_settings` | 사용자별 | user_id, categories_seeded_at |
-| `notion_connections` | 사용자별 | user_id, 암호화한 토큰, expires_at, workspace 정보, database_id, data_source_id |
+| `notion_connections` | 사용자별 | user_id, 암호화한 토큰, expires_at, workspace 정보, database_id, data_source_id, refresh_started_at |
 | `oauth_clients` | OAuth 클라이언트 등록 정보 | issuer, redirect_uri, client_id |
 
 같은 기사의 요약은 한 번만 만들어 모든 사용자가 공유합니다. 사용자는 자신이 가져온 기사만 볼 수 있습니다.

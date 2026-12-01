@@ -121,11 +121,11 @@
 
 | 테이블 | 역할 | 주요 컬럼 |
 |---|---|---|
-| `articles` | 기사와 요약(공용) | url(고유), source, original_title, title_ko, summary_ko, rss_content, content_source, published_at, status, processing_started_at |
-| `user_articles` | 사용자별 뉴스 목록 | user_id + article_id(고유), category_id, classified_at, notion_page_url, notion_save_started_at |
+| `articles` | 기사와 요약(공용) | url(고유), source, original_title, author, title_ko, summary_ko, rss_content, content_source, published_at, status, processing_started_at |
+| `user_articles` | 사용자별 뉴스 목록 | user_id + article_id(고유), category_id, classified_at, classification_started_at, notion_page_url, notion_save_started_at |
 | `categories` | 사용자별 카테고리 | user_id, name, description |
 | `user_settings` | 사용자 설정 | user_id, categories_seeded_at |
-| `notion_connections` | 사용자별 노션 연결 | user_id, 암호화한 토큰, expires_at, workspace 정보, database_id, data_source_id |
+| `notion_connections` | 사용자별 노션 연결 | user_id, 암호화한 토큰, expires_at, workspace 정보, database_id, data_source_id, refresh_started_at |
 | `oauth_clients` | OAuth 클라이언트 등록 정보 | issuer, redirect_uri, client_id |
 
 같은 기사의 요약은 한 번만 만들어 공유합니다. 사용자는 자신이 가져온 기사만 볼 수 있습니다. 공용 요약 요청에는 사용자 데이터를 넣지 않습니다.
