@@ -12,7 +12,13 @@
 
 ## 현재 상태
 
-`create-next-app` 기본 템플릿 상태이며 앱 기능은 아직 없습니다. Next.js, React, Tailwind, ESLint 외의 라이브러리는 설치하지 않았으므로 필요한 단계에서 추가합니다.
+Clerk 로그인(1단계)을 구현했고 그 밖의 앱 기능은 아직 없습니다. Next.js, React, Tailwind, ESLint, Clerk(`@clerk/nextjs`, `@clerk/localizations`) 외의 라이브러리는 설치하지 않았으므로 필요한 단계에서 추가합니다.
+
+- `proxy.ts`는 `clerkMiddleware()`로 세션만 연결하고 경로를 막지 않습니다(`createRouteMatcher`는 지원 중단 예정). 따라서 새 페이지, Route Handler, Server Action은 **각각** `auth()`로 로그인을 확인해야 합니다. API는 로그아웃 상태면 401로 응답합니다(`auth.protect()`는 세션 요청에 404를 반환합니다).
+- `/`는 로그아웃 상태면 `app/login-gate.tsx`가 로그인 모달을 엽니다.
+- `/sign-in`, `/sign-up` 페이지를 지우면 안 됩니다. 모달에서 시작한 Google 로그인도 이 경로의 `#/sso-callback`으로 돌아옵니다.
+- 세션을 읽는 `auth()`, 서버 컴포넌트의 `<Show>`, `<SignIn>`·`<SignUp>`은 `<Suspense>` 안에 둡니다.
+- `@clerk/nextjs` 7에는 `SignedIn`, `SignedOut`이 없으므로 `Show`를 씁니다.
 
 ## 명령어
 
@@ -91,7 +97,7 @@ UI 언어는 한국어입니다.
 
 | 경로 | 주요 요소 |
 |---|---|
-| `/sign-in`, `/sign-up` | Clerk 화면 |
+| `/sign-in`, `/sign-up` | Clerk 화면 (평소에는 `/`의 모달 사용. 외부 로그인 복귀와 직접 접속용) |
 | `/` | '뉴스 가져오기' 버튼, 진행 상황, 카테고리 필터(전체·각 카테고리·미분류), 최신순 카드, '더 보기' |
 | `/categories` | 카테고리 추가·수정·삭제, '다시 분류' |
 | `/settings` | 노션 연결, 연결 상태, 연결 해제 |
@@ -103,6 +109,7 @@ UI 언어는 한국어입니다.
 ### 로그인 (AUTH)
 
 - AUTH-1~3: Clerk로 로그인합니다. 로그인·가입 화면을 제외한 모든 화면과 API는 로그인이 필수이고, 사용자는 자기 데이터만 조회·수정할 수 있습니다.
+- AUTH-4: 로그아웃 상태로 접속하면 먼저 로그인하도록 하고, 로그인은 모달 창에서 처리합니다. 모달은 자동으로 열리고, 닫으면 버튼으로 다시 열 수 있습니다.
 
 ### 뉴스 수집 (NEWS)
 
