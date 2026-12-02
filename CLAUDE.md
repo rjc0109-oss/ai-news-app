@@ -12,7 +12,7 @@
 
 ## 현재 상태
 
-Clerk 로그인(1단계)을 구현했고, Neon 연결 설정과 DB 스키마(테이블 6개)를 만들어 Neon에 적용했습니다. 그 밖의 앱 기능은 아직 없습니다. 노션 연결 검증(2단계) 전에 스키마를 만들었으므로 `notion_connections`, `oauth_clients`는 검증 결과에 따라 바뀔 수 있습니다. Next.js, React, Tailwind, ESLint, Clerk(`@clerk/nextjs`, `@clerk/localizations`), Drizzle(`drizzle-orm`, `drizzle-kit`, `@neondatabase/serverless`, `@next/env`) 외의 라이브러리는 설치하지 않았으므로 필요한 단계에서 추가합니다.
+Clerk 로그인(1단계)을 구현했고, Neon 연결 설정과 DB 스키마(테이블 6개)를 만들어 Neon에 적용했습니다. 뉴스 카드 화면(`app/news-card.tsx`, 조회는 `lib/news.ts`)과 파란 계열 테마(`app/globals.css`의 색 토큰)를 만들었습니다. `/dashboard`(`app/dashboard/`)에는 카테고리 줄(필터, 카테고리 추가)과 카드 목록이 있습니다. 카드의 'notion 저장' 버튼은 아직 동작하지 않고(비활성), 수집과 '더 보기'도 없습니다. 노션 연결 검증(2단계) 전에 스키마를 만들었으므로 `notion_connections`, `oauth_clients`는 검증 결과에 따라 바뀔 수 있습니다. Next.js, React, Tailwind, ESLint, Clerk(`@clerk/nextjs`, `@clerk/localizations`), Drizzle(`drizzle-orm`, `drizzle-kit`, `@neondatabase/serverless`, `@next/env`) 외의 라이브러리는 설치하지 않았으므로 필요한 단계에서 추가합니다.
 
 - DB는 `db/index.ts`의 `db`를 씁니다. 서버 전용이며 `DATABASE_URL`(직접 연결 주소)을 읽습니다. `neon-http` 드라이버라 `db.transaction()`은 쓸 수 없고 `db.batch()`만 됩니다.
 - 테이블은 `db/schema.ts`에 정의합니다. Drizzle Kit 설정은 `drizzle.config.ts`이고 마이그레이션은 `drizzle/`에 생성됩니다. 스키마를 바꾸면 `db:generate`로 SQL을 만들어 검토한 뒤 `db:migrate`로 적용합니다.
@@ -100,12 +100,13 @@ npm run db:migrate          # .env.local의 DATABASE_URL이 가리키는 DB에 �
 
 ## 화면
 
-UI 언어는 한국어입니다.
+UI 언어는 한국어입니다. 화면을 만들거나 고칠 때는 먼저 `ui.md`(앱 이름, 색 토큰, 대시보드 레이아웃, 카테고리 줄, 카드·버튼 스타일)를 읽고 따릅니다. 기능 요구사항이 `ui.md`와 다르면 PRD를 따르고, 스타일을 바꾸면 `ui.md`도 함께 고칩니다.
 
 | 경로 | 주요 요소 |
 |---|---|
 | `/sign-in`, `/sign-up` | Clerk 화면 (평소에는 `/`의 모달 사용. 외부 로그인 복귀와 직접 접속용) |
 | `/` | '뉴스 가져오기' 버튼, 진행 상황, 카테고리 필터(전체·각 카테고리·미분류), 최신순 카드, '더 보기' |
+| `/dashboard` | `/`와 같은 뉴스 카드 목록에 카테고리 줄(필터, 카테고리 추가) 추가. `ui.md` 기준 (현재 `/`에는 카테고리 줄이 없음) |
 | `/categories` | 카테고리 추가·수정·삭제, '다시 분류' |
 | `/settings` | 노션 연결, 연결 상태, 연결 해제 |
 
