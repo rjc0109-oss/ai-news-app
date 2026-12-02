@@ -26,7 +26,7 @@ export function LoginGate() {
         <SignInButton mode="modal">
           <button
             type="button"
-            className="h-11 cursor-pointer rounded-full bg-foreground px-6 font-medium text-background"
+            className="h-11 cursor-pointer rounded-full bg-primary px-6 font-medium text-white hover:bg-primary-strong"
           >
             로그인
           </button>
@@ -34,7 +34,7 @@ export function LoginGate() {
         <SignUpButton mode="modal">
           <button
             type="button"
-            className="h-11 cursor-pointer rounded-full border border-foreground/20 px-6 font-medium"
+            className="h-11 cursor-pointer rounded-full border border-line bg-surface px-6 font-medium text-primary hover:bg-primary-soft"
           >
             회원가입
           </button>
