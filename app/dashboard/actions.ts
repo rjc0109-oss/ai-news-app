@@ -5,6 +5,8 @@ import { auth } from "@clerk/nextjs/server";
 import { db } from "@/db";
 import { categories } from "@/db/schema";
 import { CATEGORY_NAME_MAX } from "@/lib/category-name";
+import { collectNews, type CollectResult } from "@/lib/rss/collect";
+import { FEEDS } from "@/lib/rss/feeds";
 
 export type AddCategoryResult = { ok: true } | { ok: false; error: string };
 
@@ -39,4 +41,29 @@ export async function addCategory(rawName: string): Promise<AddCategoryResult> {
 
   revalidatePath("/dashboard");
   return { ok: true };
+}
+
+export type FetchNewsResult =
+  | ({ ok: true } & CollectResult)
+  | { ok: false; error: string };
+
+/** '뉴스 가져오기': 지난 24시간의 RSS 기사를 저장하고 내 목록에 추가합니다(NEWS-1). */
+export async function fetchNews(): Promise<FetchNewsResult> {
+  const { isAuthenticated, userId } = await auth();
+  if (!isAuthenticated) {
+    return { ok: false, error: "로그인이 필요해요." };
+  }
+
+  try {
+    const result = await collectNews(userId);
+    // 피드가 모두 실패했다면 저장된 것이 없으므로 오류로 알립니다.
+    if (result.failedFeeds.length === FEEDS.length) {
+      return { ok: false, error: "두 피드를 모두 가져오지 못했어요. 잠시 후 다시 시도해 주세요." };
+    }
+    revalidatePath("/dashboard");
+    return { ok: true, ...result };
+  } catch (error) {
+    console.error("뉴스 가져오기 실패", error);
+    return { ok: false, error: "뉴스를 저장하지 못했어요. 잠시 후 다시 시도해 주세요." };
+  }
 }

@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { auth } from "@clerk/nextjs/server";
 import { listCategories } from "@/lib/categories";
-import { listNews } from "@/lib/news";
+import { countNews, listNews, NEWS_PAGE_SIZE } from "@/lib/news";
 import { LoginGate } from "../login-gate";
 import { NewsCard } from "../news-card";
 import { CategoryBar, type CategorySelection } from "./category-bar";
+import { FetchNewsButton } from "./fetch-news-button";
+import { Pagination } from "./pagination";
 
 export const metadata: Metadata = {
   title: "대시보드 · AI 뉴스 수집기",
@@ -43,7 +45,7 @@ async function DashboardContent({
     );
   }
 
-  const [{ category }, categories] = await Promise.all([
+  const [{ category, page: rawPage }, categories] = await Promise.all([
     searchParams,
     listCategories(userId),
   ]);
@@ -56,18 +58,37 @@ async function DashboardContent({
     selected = categories.find((c) => c.id === category)?.id ?? "all";
   }
 
-  const news = await listNews(userId, {
+  const filter = {
     category:
       selected === "all" ? undefined : selected === "none" ? null : selected,
+  };
+
+  // 주소의 page는 신뢰하지 않습니다. 1 이상의 정수가 아니면 1페이지로 보고,
+  // 마지막 페이지를 넘으면 마지막 페이지로 맞춥니다.
+  const total = await countNews(userId, filter);
+  const totalPages = Math.max(1, Math.ceil(total / NEWS_PAGE_SIZE));
+  const requested =
+    typeof rawPage === "string" && /^[1-9]\d{0,6}$/.test(rawPage)
+      ? Number(rawPage)
+      : 1;
+  const page = Math.min(requested, totalPages);
+
+  const news = await listNews(userId, {
+    ...filter,
+    limit: NEWS_PAGE_SIZE,
+    offset: (page - 1) * NEWS_PAGE_SIZE,
   });
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:py-10">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold sm:text-3xl">최신 AI 뉴스</h1>
-        <p className="text-sm text-muted">
-          해외 AI 뉴스를 한국어로 번역·요약해 모았어요.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-bold sm:text-3xl">최신 AI 뉴스</h1>
+          <p className="text-sm text-muted">
+            해외 AI 뉴스를 한국어로 번역·요약해 모았어요.
+          </p>
+        </div>
+        <FetchNewsButton />
       </div>
 
       <CategoryBar categories={categories} selected={selected} />
@@ -87,6 +108,8 @@ async function DashboardContent({
           ))}
         </ul>
       )}
+
+      <Pagination page={page} totalPages={totalPages} selected={selected} />
     </div>
   );
 }

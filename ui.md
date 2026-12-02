@@ -80,14 +80,14 @@
 │  ┌────────────────────────────────────────┐  │
 │  │ 뉴스 카드                              │  │
 │  └────────────────────────────────────────┘  │
-│                  [더 보기]                   │
+│   처음 이전  1 … 48 49 [50] 51 52 … 100  다음 끝   │  페이지 이동
 └──────────────────────────────────────────────┘
 ```
 
 - 본문 영역은 `mx-auto w-full max-w-3xl px-4 py-8 sm:py-10`으로 가운데 정렬하고 폭을 768px로 제한합니다. 한 줄이 길어지지 않아 요약을 읽기 편합니다.
 - 제목 줄은 `flex flex-wrap items-end justify-between gap-3`입니다. 왼쪽에 제목과 설명, 오른쪽에 '뉴스 가져오기' 버튼을 둡니다. 좁은 화면에서는 버튼이 아래로 내려갑니다.
 - '뉴스 가져오기'를 누르면 버튼 아래에 진행 상황을 한 줄로 보여줍니다(`text-sm text-muted`). 요약이 끝난 카드부터 목록에 나타납니다.
-- 목록 맨 아래의 '더 보기'는 보조 버튼 스타일입니다.
+- 카드는 한 페이지에 9개씩 보여주고, 목록 맨 아래에 페이지 이동(`처음`, `이전`, 페이지 번호, `다음`, `끝`)을 둡니다. 페이지가 하나뿐이면 숨깁니다. 번호는 첫 쪽과 마지막 쪽을 항상 보여주고, 현재 쪽 앞뒤로 2쪽씩 보여줍니다. 번호가 이어지지 않는 자리에만 `…`를 넣고 이어지면 넣지 않습니다(100쪽 중 50쪽이면 `1 … 48 49 50 51 52 … 100`, 4쪽이면 `1 2 3 4 5 6 … 100`). 첫 쪽에서는 `처음`·`이전`, 마지막 쪽에서는 `다음`·`끝`이 비활성입니다. 번호는 칩과 같은 모양(`h-9 min-w-9 rounded-full`)이고, 현재 쪽은 선택된 칩 스타일에 `aria-current="page"`를 붙입니다. 주소는 `?page=2`(카테고리와 함께 `?category=<ID>&page=2`)이며, 카테고리를 바꾸면 1페이지로 돌아갑니다.
 
 ## 7. 카테고리 줄
 
@@ -157,7 +157,7 @@
 | 종류 | 용도 | 클래스 |
 |---|---|---|
 | 주요 | '뉴스 가져오기', 'notion 저장' | `h-9 rounded-full bg-primary px-4 text-sm font-semibold text-white transition-colors hover:bg-primary-strong disabled:cursor-not-allowed disabled:opacity-50` |
-| 보조 | '더 보기', '취소' | `h-9 rounded-full border border-line bg-surface px-4 text-sm font-semibold text-foreground/80 transition-colors hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-50` |
+| 보조 | '취소' | `h-9 rounded-full border border-line bg-surface px-4 text-sm font-semibold text-foreground/80 transition-colors hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-50` |
 | 점선 | '카테고리 추가' | 7장 참고 |
 | 링크 | '원문 보기 ↗' | `text-sm font-semibold text-primary hover:text-primary-strong hover:underline` |
 

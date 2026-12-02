@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, count, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { articles, categories, userArticles } from "@/db/schema";
 
@@ -19,8 +19,10 @@ export type NewsItem = {
   notionPageUrl: string | null;
 };
 
-export type ListNewsOptions = {
-  limit?: number;
+/** 대시보드에서 한 페이지에 보여주는 카드 수 */
+export const NEWS_PAGE_SIZE = 9;
+
+export type NewsFilter = {
   /**
    * undefined: 전체, null: '미분류'(분류를 마쳤지만 맞는 카테고리가 없음),
    * 문자열: 해당 카테고리 ID. ID가 사용자의 것인지는 호출하는 쪽이 확인합니다.
@@ -28,20 +30,51 @@ export type ListNewsOptions = {
   category?: string | null;
 };
 
+export type ListNewsOptions = NewsFilter & {
+  limit?: number;
+  /** 건너뛸 카드 수(페이지 나누기용) */
+  offset?: number;
+};
+
+function categoryCondition(category: NewsFilter["category"]) {
+  if (category === undefined) return undefined;
+  if (category === null) {
+    return and(isNotNull(userArticles.classifiedAt), isNull(userArticles.categoryId));
+  }
+  return eq(userArticles.categoryId, category);
+}
+
+/**
+ * 사용자의 뉴스 개수. listNews와 같은 조건(요약이 끝난 기사만)으로 셉니다.
+ * 호출하는 쪽이 auth()로 확인한 userId를 넘겨야 합니다.
+ */
+export async function countNews(
+  userId: string,
+  { category }: NewsFilter = {},
+): Promise<number> {
+  const [row] = await db
+    .select({ total: count() })
+    .from(userArticles)
+    .innerJoin(articles, eq(userArticles.articleId, articles.id))
+    .where(
+      and(
+        eq(userArticles.userId, userId),
+        eq(articles.status, "done"),
+        categoryCondition(category),
+      ),
+    );
+  return row?.total ?? 0;
+}
+
 /**
  * 사용자의 뉴스 목록(최신순). 요약이 끝난 기사만 돌려줍니다.
  * 호출하는 쪽이 auth()로 확인한 userId를 넘겨야 합니다.
  */
 export async function listNews(
   userId: string,
-  { limit = 20, category }: ListNewsOptions = {},
+  { limit = 20, offset = 0, category }: ListNewsOptions = {},
 ): Promise<NewsItem[]> {
-  const categoryFilter =
-    category === undefined
-      ? undefined
-      : category === null
-        ? and(isNotNull(userArticles.classifiedAt), isNull(userArticles.categoryId))
-        : eq(userArticles.categoryId, category);
+  const categoryFilter = categoryCondition(category);
 
   const rows = await db
     .select({
@@ -73,8 +106,10 @@ export async function listNews(
         categoryFilter,
       ),
     )
-    .orderBy(desc(articles.publishedAt))
-    .limit(limit);
+    // 발행 시각이 같은 기사가 페이지 사이에서 겹치거나 빠지지 않도록 id로 순서를 고정합니다.
+    .orderBy(desc(articles.publishedAt), desc(articles.id))
+    .limit(limit)
+    .offset(offset);
 
   // status가 done이면 DB 제약(articles_done_has_summary)이 값의 존재를 보장합니다.
   return rows.flatMap((row) =>
