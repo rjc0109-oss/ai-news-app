@@ -2,7 +2,12 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { auth } from "@clerk/nextjs/server";
 import { ensureDefaultCategories, listCategories } from "@/lib/categories";
-import { countNews, listNews, NEWS_PAGE_SIZE } from "@/lib/news";
+import {
+  countNews,
+  countNewsByCategory,
+  listNews,
+  NEWS_PAGE_SIZE,
+} from "@/lib/news";
 import { LoginGate } from "../login-gate";
 import { NewsCard } from "../news-card";
 import { CategoryBar, type CategorySelection } from "./category-bar";
@@ -47,9 +52,10 @@ async function DashboardContent({
 
   // 처음 로그인한 사용자에게 기본 카테고리를 만든 뒤(CAT-9) 목록을 읽습니다.
   await ensureDefaultCategories(userId);
-  const [{ category, page: rawPage }, categories] = await Promise.all([
+  const [{ category, page: rawPage }, categories, counts] = await Promise.all([
     searchParams,
     listCategories(userId),
+    countNewsByCategory(userId),
   ]);
 
   // URL의 값은 신뢰하지 않습니다. 사용자의 카테고리 ID와 일치할 때만 필터로 씁니다.
@@ -93,7 +99,7 @@ async function DashboardContent({
         <FetchNewsButton />
       </div>
 
-      <CategoryBar categories={categories} selected={selected} />
+      <CategoryBar categories={categories} selected={selected} counts={counts} />
 
       {news.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-line bg-surface px-6 py-14 text-center text-muted">

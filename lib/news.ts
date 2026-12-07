@@ -66,6 +66,44 @@ export async function countNews(
   return row?.total ?? 0;
 }
 
+export type NewsCounts = {
+  /** 요약이 끝난 전체 기사 수(분류 전 포함) */
+  all: number;
+  /** '미분류'(분류를 마쳤지만 맞는 카테고리가 없음) 기사 수 */
+  none: number;
+  /** 카테고리 ID별 기사 수. 기사가 없는 카테고리는 키가 없습니다. */
+  byCategory: Record<string, number>;
+};
+
+/**
+ * 카테고리 칩에 붙일 기사 수. listNews와 같은 조건(요약이 끝난 기사만)으로 한 번에 셉니다.
+ * 호출하는 쪽이 auth()로 확인한 userId를 넘겨야 합니다.
+ */
+export async function countNewsByCategory(userId: string): Promise<NewsCounts> {
+  const rows = await db
+    .select({
+      categoryId: userArticles.categoryId,
+      classified: isNotNull(userArticles.classifiedAt).mapWith(Boolean),
+      total: count(),
+    })
+    .from(userArticles)
+    .innerJoin(articles, eq(userArticles.articleId, articles.id))
+    .where(and(eq(userArticles.userId, userId), eq(articles.status, "done")))
+    .groupBy(userArticles.categoryId, isNotNull(userArticles.classifiedAt));
+
+  const counts: NewsCounts = { all: 0, none: 0, byCategory: {} };
+  for (const row of rows) {
+    counts.all += row.total;
+    if (row.categoryId !== null) {
+      counts.byCategory[row.categoryId] =
+        (counts.byCategory[row.categoryId] ?? 0) + row.total;
+    } else if (row.classified) {
+      counts.none += row.total;
+    }
+  }
+  return counts;
+}
+
 /**
  * 사용자의 뉴스 목록(최신순). 요약이 끝난 기사만 돌려줍니다.
  * 호출하는 쪽이 auth()로 확인한 userId를 넘겨야 합니다.
