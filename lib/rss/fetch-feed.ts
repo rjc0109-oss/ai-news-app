@@ -9,14 +9,28 @@ const MAX_REDIRECTS = 3;
 /** 사이트 운영자가 식별할 수 있도록 앱 이름을 그대로 밝힙니다. 브라우저인 척하지 않습니다. */
 const USER_AGENT = "ai-news-collector/0.1 (RSS reader)";
 
+const FEED_ACCEPT =
+  "application/rss+xml, application/atom+xml, application/xml, text/xml";
+
 /**
  * 피드 XML을 문자열로 가져옵니다.
  * HTTPS와 허용 도메인만 받고, 리다이렉트는 한 단계씩 따라가며 매번 주소를 검사합니다.
  * 시간(10초)과 크기(2MB)를 제한합니다. 접근이 막히면(403 등) 우회하지 않고 실패로 처리합니다.
  */
-export async function fetchFeedXml(feedUrl: string): Promise<string> {
+export function fetchFeedXml(feedUrl: string): Promise<string> {
+  return fetchLimitedText(feedUrl, { accept: FEED_ACCEPT, maxBytes: MAX_BYTES });
+}
+
+/**
+ * 허용 도메인의 HTTPS 주소에서 텍스트를 가져옵니다(피드와 기사 본문 공통).
+ * 리다이렉트 후 주소도 매번 검사하고, 시간(10초)과 크기(maxBytes)를 제한합니다.
+ */
+export async function fetchLimitedText(
+  url: string,
+  options: { accept: string; maxBytes: number },
+): Promise<string> {
   const signal = AbortSignal.timeout(TIMEOUT_MS);
-  let current = feedUrl;
+  let current = url;
 
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     if (!isAllowedUrl(current)) {
@@ -29,7 +43,7 @@ export async function fetchFeedXml(feedUrl: string): Promise<string> {
       signal,
       headers: {
         "User-Agent": USER_AGENT,
-        Accept: "application/rss+xml, application/atom+xml, application/xml, text/xml",
+        Accept: options.accept,
       },
     });
 
@@ -44,16 +58,16 @@ export async function fetchFeedXml(feedUrl: string): Promise<string> {
       throw new Error(`응답 코드 ${response.status}`);
     }
 
-    return readLimited(response);
+    return readLimited(response, options.maxBytes);
   }
 
   throw new Error("리다이렉트가 너무 많아요.");
 }
 
-async function readLimited(response: Response): Promise<string> {
+async function readLimited(response: Response, maxBytes: number): Promise<string> {
   const declared = Number(response.headers.get("content-length"));
-  if (Number.isFinite(declared) && declared > MAX_BYTES) {
-    throw new Error("피드가 너무 커요.");
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    throw new Error("응답이 너무 커요.");
   }
   if (!response.body) throw new Error("응답 본문이 없어요.");
 
@@ -64,9 +78,9 @@ async function readLimited(response: Response): Promise<string> {
     const { done, value } = await reader.read();
     if (done) break;
     total += value.byteLength;
-    if (total > MAX_BYTES) {
+    if (total > maxBytes) {
       await reader.cancel();
-      throw new Error("피드가 너무 커요.");
+      throw new Error("응답이 너무 커요.");
     }
     chunks.push(value);
   }

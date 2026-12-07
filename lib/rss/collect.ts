@@ -58,7 +58,8 @@ export async function collectNews(
   }
 
   // 1) 기사 저장: 이미 있는 URL은 건드리지 않습니다(NEWS-3, 4).
-  //    요약 기능이 생기기 전이라 RSS의 발췌를 임시 요약으로 넣고, 바로 화면에 나오도록 done으로 둡니다.
+  //    번역·요약은 pending으로 두고 lib/pipeline의 요약 단계가 채웁니다(NEWS-5).
+  //    rss_content는 본문 추출에 실패했을 때 요약에 쓰는 RSS 내용이며, 전문이 없으면 짧은 발췌를 씁니다.
   await db
     .insert(articles)
     .values(
@@ -67,12 +68,9 @@ export async function collectNews(
         source: item.source,
         originalTitle: item.title,
         author: item.author,
-        titleKo: item.title,
-        summaryKo: item.excerpt || item.title,
-        rssContent: item.content || null,
-        contentSource: "rss" as const,
+        rssContent: item.content || item.excerpt || null,
         publishedAt: item.publishedAt ?? now,
-        status: "done" as const,
+        status: "pending" as const,
       })),
     )
     .onConflictDoNothing({ target: articles.url });

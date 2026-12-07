@@ -14,7 +14,7 @@ export type FeedItem = {
   author: string | null;
   /** RSS의 전체 내용(일반 텍스트). 없으면 빈 문자열 */
   content: string;
-  /** RSS의 짧은 요약(일반 텍스트). 요약이 만들어지기 전까지 임시로 보여줍니다. */
+  /** RSS의 짧은 발췌(일반 텍스트). 전문(content)이 없을 때 RSS 내용 대신 씁니다. */
   excerpt: string;
   /** 발행 시각. 피드에 날짜가 없으면 null */
   publishedAt: Date | null;
@@ -22,7 +22,7 @@ export type FeedItem = {
 
 /** DB에 넣는 RSS 내용의 최대 글자 수 */
 const CONTENT_MAX = 20_000;
-/** 임시 요약의 최대 글자 수 */
+/** 발췌의 최대 글자 수 */
 const EXCERPT_MAX = 500;
 
 // rss-parser의 Item 타입에 없지만 Atom 피드에서는 채워지는 필드입니다.

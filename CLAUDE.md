@@ -12,7 +12,7 @@
 
 ## 현재 상태
 
-Clerk 로그인(1단계)을 구현했고, Neon 연결 설정과 DB 스키마(테이블 6개)를 만들어 Neon에 적용했습니다. 뉴스 카드 화면(`app/news-card.tsx`, 조회는 `lib/news.ts`)과 파란 계열 테마(`app/globals.css`의 색 토큰)를 만들었습니다. `/dashboard`(`app/dashboard/`)에는 카테고리 줄(필터, 카테고리 추가)과 카드 목록이 있습니다. 카드의 'notion 저장' 버튼은 아직 동작하지 않습니다(비활성). '뉴스 가져오기'(`lib/rss/`)는 지난 24시간 RSS 기사를 저장하며, 요약은 Claude 대신 RSS 발췌를 임시로 넣습니다. 카드 목록은 9개씩 페이지로 나눕니다(`?page=`). 노션 연결 검증(2단계) 전에 스키마를 만들었으므로 `notion_connections`, `oauth_clients`는 검증 결과에 따라 바뀔 수 있습니다. Next.js, React, Tailwind, ESLint, Clerk(`@clerk/nextjs`, `@clerk/localizations`), Drizzle(`drizzle-orm`, `drizzle-kit`, `@neondatabase/serverless`, `@next/env`), `rss-parser` 외의 라이브러리는 설치하지 않았으므로 필요한 단계에서 추가합니다.
+Clerk 로그인(1단계)을 구현했고, Neon 연결 설정과 DB 스키마(테이블 6개)를 만들어 Neon에 적용했습니다. 뉴스 카드 화면(`app/news-card.tsx`, 조회는 `lib/news.ts`)과 파란 계열 테마(`app/globals.css`의 색 토큰)를 만들었습니다. `/dashboard`(`app/dashboard/`)에는 카테고리 줄(필터, 카테고리 추가)과 카드 목록이 있습니다. 카드의 'notion 저장' 버튼은 아직 동작하지 않습니다(비활성). '뉴스 가져오기'(`lib/rss/`)는 지난 24시간 RSS 기사를 `pending`으로 저장하고, 이어서 화면이 `processNext`(`app/dashboard/actions.ts`)를 남은 일이 없을 때까지 반복 호출해 번역·요약(`lib/ai/summarize.ts`, 기사 최대 3건)과 분류(`lib/ai/classify.ts`, 최대 20건)를 처리합니다. 선점·재시도는 `lib/pipeline/`에, Claude 호출 공통부는 `lib/ai/client.ts`에 있습니다. 첫 방문 때 기본 카테고리를 만듭니다(`ensureDefaultCategories`). 카드 목록은 9개씩 페이지로 나눕니다(`?page=`). 노션 연결 검증(2단계) 전에 스키마를 만들었으므로 `notion_connections`, `oauth_clients`는 검증 결과에 따라 바뀔 수 있습니다. Next.js, React, Tailwind, ESLint, Clerk(`@clerk/nextjs`, `@clerk/localizations`), Drizzle(`drizzle-orm`, `drizzle-kit`, `@neondatabase/serverless`, `@next/env`), `rss-parser`, `@anthropic-ai/sdk`, `zod`, `@mozilla/readability`, `jsdom`, `vitest` 외의 라이브러리는 설치하지 않았으므로 필요한 단계에서 추가합니다.
 
 - DB는 `db/index.ts`의 `db`를 씁니다. 서버 전용이며 `DATABASE_URL`(직접 연결 주소)을 읽습니다. `neon-http` 드라이버라 `db.transaction()`은 쓸 수 없고 `db.batch()`만 됩니다.
 - 테이블은 `db/schema.ts`에 정의합니다. Drizzle Kit 설정은 `drizzle.config.ts`이고 마이그레이션은 `drizzle/`에 생성됩니다. 스키마를 바꾸면 `db:generate`로 SQL을 만들어 검토한 뒤 `db:migrate`로 적용합니다.
@@ -38,7 +38,12 @@ npm run db:generate         # 스키마 변경으로 마이그레이션 SQL 생�
 npm run db:migrate          # .env.local의 DATABASE_URL이 가리키는 DB에 마이그레이션 적용
 ```
 
-테스트 도구는 아직 없어서 전체 테스트와 개별 테스트 명령이 없습니다. 도구를 추가하면 두 명령을 여기에 적습니다. 단위 테스트는 피드 파싱, 허용 도메인 검사, 본문 추출 실패 시 대체, 토큰 암호화·복호화, 분류 ID 검증을 포함해야 합니다.
+```bash
+npm test                              # 단위 테스트 전체 (vitest, lib/**/*.test.ts)
+npx vitest run lib/ai/classify-result.test.ts   # 테스트 파일 하나만
+```
+
+단위 테스트는 피드 파싱, 허용 도메인 검사, 본문 추출(짧거나 없으면 null), 분류 번호 검증을 다룹니다. 아직 없는 것: 본문 추출 실패 시 RSS 대체(`lib/pipeline/summarize-batch.ts`의 흐름), 토큰 암호화·복호화(노션 단계). `server-only`는 `vitest.config.mts`에서 빈 모듈로 바꿔 두었습니다.
 
 ## Next.js·Tailwind 설정
 
@@ -68,7 +73,7 @@ npm run db:migrate          # .env.local의 DATABASE_URL이 가리키는 DB에 �
 - **TechCrunch 피드:** 확인 당시 20건이었고 본문 없이 짧은 발췌만 있었으며 기사별 이미지 필드가 없었습니다. 본문 추출에 실패하면 요약에 쓸 정보가 크게 줄어듭니다.
 - **노션 도구 입력 형식:** 데이터베이스 생성 형식, 데이터 소스를 부모로 지정하는 방법, 상위 페이지 생략 가능 여부가 미확인입니다.
 - **노션 OAuth:** `localhost` 리다이렉트 허용 여부를 확인해야 합니다. 노션 문서상 권한은 최대 180일이라 재연결이 필요합니다.
-- **SDK 호출 방식:** MCP OAuth, 구조화 출력과 대체 모델 옵션의 동시 사용법은 공식 문서로 확인합니다. 참고 문서 링크는 PRD 12장에 있습니다.
+- **SDK 호출 방식:** MCP OAuth는 공식 문서로 확인합니다. 구조화 출력과 대체 모델 옵션은 `client.beta.messages.parse` + `zodOutputFormat` + `fallbacks: "default"`(beta `server-side-fallback-2026-07-01`)로 함께 쓸 수 있음을 실제 호출로 확인했습니다(`lib/ai/client.ts`). 이 모델은 생각이 항상 켜져 있어 `max_tokens`에 생각 분량이 포함됩니다. 참고 문서 링크는 PRD 12장에 있습니다.
 
 ## 기술 구성
 

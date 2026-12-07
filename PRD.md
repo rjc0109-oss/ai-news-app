@@ -225,5 +225,6 @@
 - [노션 MCP 클라이언트 만들기](https://developers.notion.com/guides/mcp/build-mcp-client)
 - [노션 MCP 페이지 도구 상세](https://developers.notion.com/guides/mcp/tools-pages-reference)
 - [notion-mcp-server 저장소](https://github.com/makenotion/notion-mcp-server)
+- [Claude API: 거절과 서버 측 대체 모델](https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback)
 - [Clerk clerkMiddleware](https://clerk.com/docs/reference/nextjs/clerk-middleware)
 - [Next.js 16](https://nextjs.org/blog/next-16)

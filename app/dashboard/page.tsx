@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { auth } from "@clerk/nextjs/server";
-import { listCategories } from "@/lib/categories";
+import { ensureDefaultCategories, listCategories } from "@/lib/categories";
 import { countNews, listNews, NEWS_PAGE_SIZE } from "@/lib/news";
 import { LoginGate } from "../login-gate";
 import { NewsCard } from "../news-card";
@@ -45,6 +45,8 @@ async function DashboardContent({
     );
   }
 
+  // 처음 로그인한 사용자에게 기본 카테고리를 만든 뒤(CAT-9) 목록을 읽습니다.
+  await ensureDefaultCategories(userId);
   const [{ category, page: rawPage }, categories] = await Promise.all([
     searchParams,
     listCategories(userId),

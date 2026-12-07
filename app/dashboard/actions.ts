@@ -5,6 +5,9 @@ import { auth } from "@clerk/nextjs/server";
 import { db } from "@/db";
 import { categories } from "@/db/schema";
 import { CATEGORY_NAME_MAX } from "@/lib/category-name";
+import { classifyPending, requeueUnclassified } from "@/lib/pipeline/classify-batch";
+import { getProgress, type Progress } from "@/lib/pipeline/progress";
+import { requeueFailedArticles, summarizePending } from "@/lib/pipeline/summarize-batch";
 import { collectNews, type CollectResult } from "@/lib/rss/collect";
 import { FEEDS } from "@/lib/rss/feeds";
 
@@ -44,10 +47,13 @@ export async function addCategory(rawName: string): Promise<AddCategoryResult> {
 }
 
 export type FetchNewsResult =
-  | ({ ok: true } & CollectResult)
+  | ({ ok: true; progress: Progress } & CollectResult)
   | { ok: false; error: string };
 
-/** '뉴스 가져오기': 지난 24시간의 RSS 기사를 저장하고 내 목록에 추가합니다(NEWS-1). */
+/**
+ * '뉴스 가져오기': 지난 24시간의 RSS 기사를 저장하고 내 목록에 추가합니다(NEWS-1).
+ * 요약과 분류는 이어서 processNext를 반복 호출해 처리합니다.
+ */
 export async function fetchNews(): Promise<FetchNewsResult> {
   const { isAuthenticated, userId } = await auth();
   if (!isAuthenticated) {
@@ -55,15 +61,50 @@ export async function fetchNews(): Promise<FetchNewsResult> {
   }
 
   try {
+    // 지난번에 처리하지 못한 기사를 이번 수집에서 다시 처리합니다(NEWS-7).
+    await Promise.all([requeueFailedArticles(userId), requeueUnclassified(userId)]);
+
     const result = await collectNews(userId);
     // 피드가 모두 실패했다면 저장된 것이 없으므로 오류로 알립니다.
     if (result.failedFeeds.length === FEEDS.length) {
       return { ok: false, error: "두 피드를 모두 가져오지 못했어요. 잠시 후 다시 시도해 주세요." };
     }
+    const progress = await getProgress(userId);
     revalidatePath("/dashboard");
-    return { ok: true, ...result };
+    return { ok: true, ...result, progress };
   } catch (error) {
     console.error("뉴스 가져오기 실패", error);
     return { ok: false, error: "뉴스를 저장하지 못했어요. 잠시 후 다시 시도해 주세요." };
+  }
+}
+
+export type ProcessNextResult =
+  | { ok: true; worked: boolean; progress: Progress }
+  | { ok: false; error: string };
+
+/**
+ * 요약·분류 일감 하나를 처리합니다. 요약이 남아 있으면 기사 최대 3건을 요약하고,
+ * 없으면 분류 대기 기사 최대 20건을 분류합니다. 요청 시간 제한을 피하려고 클라이언트가
+ * 남은 일이 없을 때까지 반복 호출합니다.
+ */
+export async function processNext(): Promise<ProcessNextResult> {
+  const { isAuthenticated, userId } = await auth();
+  if (!isAuthenticated) {
+    return { ok: false, error: "로그인이 필요해요." };
+  }
+
+  try {
+    const summarized = await summarizePending(userId);
+    let worked = summarized.claimed > 0;
+    if (!worked) {
+      worked = (await classifyPending(userId)).claimed > 0;
+    }
+    const progress = await getProgress(userId);
+    // 요약이 끝난 카드가 바로 보이도록 목록을 갱신합니다(NEWS-6).
+    if (worked) revalidatePath("/dashboard");
+    return { ok: true, worked, progress };
+  } catch (error) {
+    console.error("뉴스 처리 실패", error);
+    return { ok: false, error: "뉴스를 처리하지 못했어요. 잠시 후 다시 시도해 주세요." };
   }
 }
