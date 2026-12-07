@@ -2,8 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { auth } from "@clerk/nextjs/server";
+import { z } from "zod";
 import { db } from "@/db";
 import { categories } from "@/db/schema";
+import { saveNewsToNotion, type SaveNewsResult } from "@/lib/notion/save";
 import { CATEGORY_NAME_MAX } from "@/lib/category-name";
 import { classifyPending, requeueUnclassified } from "@/lib/pipeline/classify-batch";
 import { getProgress, type Progress } from "@/lib/pipeline/progress";
@@ -44,6 +46,23 @@ export async function addCategory(rawName: string): Promise<AddCategoryResult> {
 
   revalidatePath("/dashboard");
   return { ok: true };
+}
+
+export type SaveNewsActionResult = SaveNewsResult;
+
+/** 카드의 '뉴스 저장' 버튼: 뉴스 한 건을 노션 데이터베이스에 저장합니다(NOTION-1). */
+export async function saveNews(articleId: string): Promise<SaveNewsActionResult> {
+  const { isAuthenticated, userId } = await auth();
+  if (!isAuthenticated) {
+    return { ok: false, error: "로그인이 필요해요." };
+  }
+  if (typeof articleId !== "string" || !z.uuid().safeParse(articleId).success) {
+    return { ok: false, error: "저장할 뉴스를 찾지 못했어요." };
+  }
+
+  const result = await saveNewsToNotion(userId, articleId);
+  if (result.ok) revalidatePath("/dashboard");
+  return result;
 }
 
 export type FetchNewsResult =

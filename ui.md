@@ -146,9 +146,9 @@
   - 미분류: 테두리만 있는 회색 칩 `미분류`
   - 분류됨: `bg-primary-soft text-primary-ink` 칩에 카테고리 이름
 - 노션 저장 영역은 3가지 상태입니다.
-  - 저장 전: `bg-primary` 버튼 `notion 저장`
+  - 저장 전: `bg-primary` 버튼 `뉴스 저장`
   - 저장 중: 버튼을 비활성으로 하고 글자를 '저장 중…'으로 바꿉니다(연속 클릭 방지).
-  - 저장됨: `bg-primary-soft` 링크 `✓ 저장됨 · 노션에서 보기`
+  - 저장됨: `bg-primary-soft` 버튼 모양 링크 `✓ 저장됨`(누르면 노션 페이지가 새 탭에서 열림)
 - 원문 링크는 `target="_blank" rel="noopener noreferrer"`입니다.
 - 이미지는 넣지 않습니다.
 
@@ -156,7 +156,7 @@
 
 | 종류 | 용도 | 클래스 |
 |---|---|---|
-| 주요 | '뉴스 가져오기', 'notion 저장' | `h-9 rounded-full bg-primary px-4 text-sm font-semibold text-white transition-colors hover:bg-primary-strong disabled:cursor-not-allowed disabled:opacity-50` |
+| 주요 | '뉴스 가져오기', '뉴스 저장' | `h-9 rounded-full bg-primary px-4 text-sm font-semibold text-white transition-colors hover:bg-primary-strong disabled:cursor-not-allowed disabled:opacity-50` |
 | 보조 | '취소' | `h-9 rounded-full border border-line bg-surface px-4 text-sm font-semibold text-foreground/80 transition-colors hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-50` |
 | 점선 | '카테고리 추가' | 7장 참고 |
 | 링크 | '원문 보기 ↗' | `text-sm font-semibold text-primary hover:text-primary-strong hover:underline` |

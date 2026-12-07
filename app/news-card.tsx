@@ -1,4 +1,5 @@
 import type { NewsItem } from "@/lib/news";
+import { SaveNewsButton } from "./save-news-button";
 
 const SOURCE_LABEL: Record<NewsItem["source"], string> = {
   techcrunch: "TechCrunch",
@@ -73,26 +74,7 @@ export function NewsCard({ item }: { item: NewsItem }) {
           원문 보기 ↗
         </a>
 
-        {item.notionPageUrl ? (
-          <a
-            href={item.notionPageUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary-soft px-4 text-sm font-semibold text-primary-ink hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-          >
-            ✓ 저장됨 · 노션에서 보기
-          </a>
-        ) : (
-          // 노션 저장 기능은 7단계에서 연결합니다.
-          <button
-            type="button"
-            disabled
-            title="노션 저장은 아직 준비 중입니다"
-            className="h-9 rounded-full bg-primary px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            notion 저장
-          </button>
-        )}
+        <SaveNewsButton articleId={item.id} notionPageUrl={item.notionPageUrl} />
       </div>
     </article>
   );
